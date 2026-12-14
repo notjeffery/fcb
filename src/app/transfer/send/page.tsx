@@ -7,15 +7,26 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 // ---------------------------------------------------------------------------
-// First City Bank — Send Money
+// First City Bank: Send Money
 // Internal transfer (another First City Bank account) or external ACH
 // transfer (routing + account number), with a review step before confirming.
 // Blocks the form entirely if the account isn't active (frozen/closed).
-// Submission is mocked — wire up to a real transfer/ledger endpoint later,
-// and validate routing numbers server-side (ABA checksum) before trusting them.
+// Confirming calls the send_money database function, which checks the
+// balance and writes the debit (and the recipient credit for internal
+// transfers) in a single step.
+// NOTE: never put quote characters inside the <style> block below.
 // ---------------------------------------------------------------------------
 
 const STEP = { FORM: 0, REVIEW: 1, SUCCESS: 2 };
+
+function parseAmount(v: string) {
+  const n = Number(v.replace(/[$,\s]/g, ""));
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+}
+
+function formatMoney(n: number) {
+  return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
 
 function IconBack() {
   return (
@@ -45,6 +56,8 @@ export default function SendMoney() {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sentAmount, setSentAmount] = useState(0);
 
   useEffect(() => {
     async function check() {
@@ -67,22 +80,46 @@ export default function SendMoney() {
       setAccountStatus(acct.status === "active" ? "active" : "restricted");
     }
     check();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function handleContinue(e: React.FormEvent) {
     e.preventDefault();
+    const n = parseAmount(amount);
+    if (!Number.isFinite(n) || n <= 0) {
+      setError("Enter a valid amount greater than zero.");
+      return;
+    }
+    if (recipientType === "external" && !/^[0-9]{9}$/.test(routingNumber.trim())) {
+      setError("Routing number must be exactly 9 digits.");
+      return;
+    }
+    setError(null);
     setStep(STEP.REVIEW);
   }
 
-  function handleConfirm() {
+  async function handleConfirm() {
+    const n = parseAmount(amount);
     setSubmitting(true);
-    // Replace with a real transfer call. This should be a server-side
-    // operation that debits the sender and credits the recipient inside
-    // a single transaction, not two separate balance writes from the client.
-    setTimeout(() => {
-      setSubmitting(false);
-      setStep(STEP.SUCCESS);
-    }, 1000);
+    setError(null);
+
+    const { error: rpcError } = await supabase.rpc("send_money", {
+      p_account_number: accountNumber.trim(),
+      p_amount: n,
+      p_note: note.trim() || null,
+      p_external: recipientType === "external",
+      p_routing: recipientType === "external" ? routingNumber.trim() : null,
+    });
+
+    setSubmitting(false);
+
+    if (rpcError) {
+      setError(rpcError.message || "Something went wrong. Please try again.");
+      return;
+    }
+
+    setSentAmount(n);
+    setStep(STEP.SUCCESS);
   }
 
   if (accountStatus === "loading") {
@@ -191,9 +228,19 @@ export default function SendMoney() {
           border-color: var(--brass);
         }
         .amount-input {
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 28px !important;
           text-align: center;
+        }
+
+        .s-error {
+          background: var(--panel);
+          border: 1px solid var(--debit);
+          color: var(--debit);
+          border-radius: 8px;
+          padding: 12px 14px;
+          font-size: 13px;
+          margin-bottom: 16px;
         }
 
         .review-card {
@@ -214,7 +261,7 @@ export default function SendMoney() {
         .review-row__label { color: var(--parchment-dim); }
         .review-amount {
           text-align: center;
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 32px;
           margin-bottom: 20px;
         }
@@ -234,7 +281,11 @@ export default function SendMoney() {
         <div className="s-header">
           <button
             className="s-back"
-            onClick={() => (step === STEP.FORM ? window.history.back() : setStep(STEP.FORM))}
+            onClick={() => {
+              setError(null);
+              if (step === STEP.FORM) window.history.back();
+              else setStep(STEP.FORM);
+            }}
             aria-label="Back"
           >
             <IconBack />
@@ -312,6 +363,8 @@ export default function SendMoney() {
             />
           </div>
 
+          {error && <div className="s-error">{error}</div>}
+
           <button className="btn-primary" type="submit" style={{ width: "100%" }}>
             Continue
           </button>
@@ -320,7 +373,9 @@ export default function SendMoney() {
 
       {step === STEP.REVIEW && (
         <div>
-          <div className="review-amount mono">${amount || "0.00"}</div>
+          <div className="review-amount mono">
+            ${Number.isFinite(parseAmount(amount)) ? formatMoney(parseAmount(amount)) : "0.00"}
+          </div>
           <div className="review-card">
             <div className="review-row">
               <span className="review-row__label">To</span>
@@ -347,6 +402,9 @@ export default function SendMoney() {
               <span>{recipientType === "internal" ? "Instantly" : "1–3 business days"}</span>
             </div>
           </div>
+
+          {error && <div className="s-error">{error}</div>}
+
           <button className="btn-primary" onClick={handleConfirm} disabled={submitting} style={{ width: "100%" }}>
             {submitting ? "Sending…" : "Confirm & send"}
           </button>
@@ -358,7 +416,8 @@ export default function SendMoney() {
           <IconCheck />
           <div className="success-title display">Money sent</div>
           <div className="success-body">
-            ${amount || "0.00"} is on its way{recipientType === "external" ? " and should arrive within 1–3 business days" : ""}.
+            ${formatMoney(sentAmount)} has been sent
+            {recipientType === "external" ? " and should arrive within 1–3 business days" : ""}.
           </div>
           <a href="/dashboard" className="btn-primary" style={{ width: "100%", textDecoration: "none", display: "block", textAlign: "center" }}>
             Back to dashboard

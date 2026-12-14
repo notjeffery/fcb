@@ -87,7 +87,7 @@ export default function AdminDashboard() {
         }
         tr.acct-row { cursor: pointer; }
         tr.acct-row:hover td { background: var(--panel); }
-        .acct-number { font-family: 'IBM Plex Mono', monospace; }
+        .acct-number { font-family: IBM Plex Mono, monospace; }
         .status-pill {
           font-size: 11px;
           padding: 3px 8px;

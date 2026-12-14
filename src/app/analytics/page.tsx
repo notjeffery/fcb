@@ -178,7 +178,7 @@ export default function Analytics() {
           margin-bottom: 6px;
         }
         .a-total {
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 32px;
           margin-bottom: 20px;
         }
@@ -201,7 +201,7 @@ export default function Analytics() {
           margin-bottom: 6px;
         }
         .a-stat__value {
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 14px;
         }
 
@@ -218,7 +218,7 @@ export default function Analytics() {
           margin-bottom: 4px;
         }
         .a-chart-value {
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 18px;
           margin-bottom: 12px;
         }
@@ -266,7 +266,7 @@ export default function Analytics() {
         .a-row__label { font-size: 14px; }
         .a-row__meta { font-size: 12px; color: var(--parchment-dim); }
         .a-row__amount {
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 14px;
         }
         .is-credit { color: var(--credit); }

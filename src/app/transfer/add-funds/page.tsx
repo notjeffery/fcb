@@ -222,7 +222,7 @@ export default function AddFunds() {
         }
         .field input:focus { outline: none; border-color: var(--brass); }
         .amount-input {
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 28px !important;
           text-align: center;
         }

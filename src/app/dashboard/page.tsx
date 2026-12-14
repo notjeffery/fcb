@@ -6,11 +6,15 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
+import { useTheme } from "@/contexts/theme-provider";
 
 // ---------------------------------------------------------------------------
 // First City Bank — Dashboard (home)
-// Now pulls real data: signed-in user's profile, account, balance, and
-// recent transactions from Supabase, instead of the earlier mock data.
+// Pulls real data: signed-in user's profile, account, balance, and recent
+// transactions from Supabase. Appearance menu: follow the device, or force
+// Light / Dark manually. Shows the user's profile picture when they have one.
+// NOTE: never put quote characters (single or double) inside the <style>
+// block below — React escapes them on the server and causes a hydration error.
 // ---------------------------------------------------------------------------
 
 type AccountData = {
@@ -18,6 +22,7 @@ type AccountData = {
   accountNumberLast4: string;
   balance: number;
   holderName: string;
+  avatarUrl: string | null;
 };
 
 type TransactionData = {
@@ -39,6 +44,28 @@ function formatLocalDate(utcTimestamp: string) {
 function formatCurrency(n: number) {
   const sign = n < 0 ? "-" : "";
   return `${sign}$${Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function IconThemeToggle({ mode }: { mode: "system" | "light" | "dark" }) {
+  if (mode === "light")
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+      </svg>
+    );
+  if (mode === "dark")
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+      </svg>
+    );
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="12" rx="2" />
+      <path d="M8 20h8M12 16v4" />
+    </svg>
+  );
 }
 
 function IconHome() {
@@ -113,10 +140,11 @@ function getGreeting() {
 export default function Dashboard() {
   const router = useRouter();
   const supabase = createClient();
-  const [showBalance, setShowBalance] = useState(true);
   const [greeting, setGreeting] = useState("Good morning");
   const [account, setAccount] = useState<AccountData | null>(null);
   const [transactions, setTransactions] = useState<TransactionData[]>([]);
+  const { preference, setPreference } = useTheme();
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [formattedDates, setFormattedDates] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
 
@@ -133,7 +161,11 @@ export default function Dashboard() {
         return;
       }
 
-      const { data: profile } = await supabase.from("profiles").select("full_name").eq("id", user.id).single();
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("full_name, avatar_url")
+        .eq("id", user.id)
+        .single();
       const { data: acct } = await supabase
         .from("accounts")
         .select("id, account_number")
@@ -163,6 +195,7 @@ export default function Dashboard() {
         accountNumberLast4: acct.account_number.slice(-4),
         balance: balanceRow?.balance ?? 0,
         holderName: (profile?.full_name ?? "").split(" ")[0] || "there",
+        avatarUrl: profile?.avatar_url ?? null,
       });
 
       const txs: TransactionData[] = (txRows ?? []).map((t) => ({
@@ -185,8 +218,6 @@ export default function Dashboard() {
     }
     load();
   }, []);
-
-  const masked = "•••••••";
 
   return (
     <main className="dash">
@@ -219,11 +250,18 @@ export default function Dashboard() {
           display: flex;
           align-items: center;
           justify-content: center;
-          font-family: 'Fraunces', Georgia, serif;
+          font-family: Fraunces, Georgia, serif;
           color: var(--brass);
           font-size: 16px;
           text-decoration: none;
           cursor: pointer;
+          overflow: hidden;
+        }
+        .dash__avatar img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
         }
         .dash__greeting-sub {
           font-size: 12px;
@@ -244,6 +282,39 @@ export default function Dashboard() {
           justify-content: center;
           color: var(--parchment);
         }
+
+        .dash__header-actions { display: flex; gap: 10px; }
+        .dash__theme { cursor: pointer; }
+        .dash__theme-wrap { position: relative; }
+        .dash__theme-backdrop { position: fixed; inset: 0; z-index: 10; }
+        .dash__theme-menu {
+          position: absolute;
+          right: 0;
+          top: 48px;
+          z-index: 11;
+          min-width: 190px;
+          background: var(--panel);
+          border: 1px solid var(--panel-line);
+          border-radius: 12px;
+          padding: 6px;
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+        }
+        .dash__theme-menu button {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          width: 100%;
+          padding: 10px 12px;
+          background: none;
+          border: none;
+          border-radius: 8px;
+          color: var(--parchment);
+          font-size: 14px;
+          cursor: pointer;
+          text-align: left;
+        }
+        .dash__theme-menu button:hover { background: var(--ink); }
+        .dash__theme-menu button.is-active { color: var(--brass); font-weight: 600; }
 
         .dash__section-label {
           font-size: 13px;
@@ -278,7 +349,7 @@ export default function Dashboard() {
           position: relative;
         }
         .card__brand {
-          font-family: 'Fraunces', Georgia, serif;
+          font-family: Fraunces, Georgia, serif;
           font-size: 16px;
         }
         .card__brand img {
@@ -287,7 +358,7 @@ export default function Dashboard() {
           margin-bottom: 4px;
         }
         .card__network {
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 13px;
           letter-spacing: 0.06em;
           color: var(--brass);
@@ -295,21 +366,10 @@ export default function Dashboard() {
         .card__balance-label {
           font-size: 12px;
           color: var(--parchment-dim);
-          display: flex;
-          align-items: center;
-          gap: 8px;
           margin-bottom: 6px;
         }
-        .card__eye {
-          background: none;
-          border: none;
-          color: var(--parchment-dim);
-          cursor: pointer;
-          padding: 0;
-          display: flex;
-        }
         .card__balance {
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 30px;
           margin-bottom: 22px;
           position: relative;
@@ -321,12 +381,12 @@ export default function Dashboard() {
           position: relative;
         }
         .card__number {
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 13px;
           color: var(--parchment-dim);
         }
         .card__exp {
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 12px;
           color: var(--parchment-dim);
           text-align: right;
@@ -404,7 +464,7 @@ export default function Dashboard() {
         .tx-label { font-size: 14px; }
         .tx-meta { font-size: 12px; color: var(--parchment-dim); }
         .tx-amount {
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 14px;
           white-space: nowrap;
         }
@@ -447,16 +507,60 @@ export default function Dashboard() {
           <div className="dash__header">
             <div className="dash__greeting-row">
               <a href="/profile" className="dash__avatar">
-                {account.holderName.charAt(0)}
+                {account.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={account.avatarUrl} alt="Your profile" />
+                ) : (
+                  account.holderName.charAt(0)
+                )}
               </a>
               <div>
                 <div className="dash__greeting-sub">{greeting}</div>
                 <div className="dash__greeting-name">{account.holderName}</div>
               </div>
             </div>
-            <button className="dash__bell" aria-label="Notifications">
-              <IconBell />
-            </button>
+            <div className="dash__header-actions">
+              <div className="dash__theme-wrap">
+                <button
+                  className="dash__bell dash__theme"
+                  aria-label="Appearance"
+                  aria-haspopup="menu"
+                  aria-expanded={themeMenuOpen}
+                  onClick={() => setThemeMenuOpen((o) => !o)}
+                >
+                  <IconThemeToggle mode={preference} />
+                </button>
+                {themeMenuOpen && (
+                  <>
+                    <div className="dash__theme-backdrop" onClick={() => setThemeMenuOpen(false)} />
+                    <div className="dash__theme-menu" role="menu">
+                      {([
+                        ["system", "Use device setting"],
+                        ["light", "Light"],
+                        ["dark", "Dark"],
+                      ] as const).map(([key, label]) => (
+                        <button
+                          key={key}
+                          role="menuitemradio"
+                          aria-checked={preference === key}
+                          className={preference === key ? "is-active" : ""}
+                          onClick={() => {
+                            setPreference(key);
+                            setThemeMenuOpen(false);
+                          }}
+                        >
+                          {label}
+                          {preference === key && <span>✓</span>}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+              <button className="dash__bell" aria-label="Notifications">
+                <IconBell />
+              </button>
+            </div>
           </div>
 
           <div className="dash__section-label">My wallet</div>
@@ -469,15 +573,8 @@ export default function Dashboard() {
               </div>
               <div className="card__network">DEBIT</div>
             </div>
-            <div className="card__balance-label">
-              Current balance
-              <button className="card__eye" onClick={(e) => { e.stopPropagation(); setShowBalance((s) => !s); }} aria-label="Toggle balance visibility">
-                {showBalance ? "🙈" : "👁"}
-              </button>
-            </div>
-            <div className="card__balance">
-              {showBalance ? formatCurrency(account.balance) : masked}
-            </div>
+            <div className="card__balance-label">Current balance</div>
+            <div className="card__balance">{formatCurrency(account.balance)}</div>
             <div className="card__bottom">
               <div className="card__number">
                 •••• •••• •••• {account.accountNumberLast4}
@@ -506,7 +603,7 @@ export default function Dashboard() {
 
           <div className="tx-header">
             <div className="dash__section-label" style={{ marginBottom: 0 }}>Transactions</div>
-            <a href="/analytics">View all</a>
+            <a href="/transactions">View all</a>
           </div>
           <div>
             {transactions.length === 0 && (

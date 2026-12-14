@@ -212,7 +212,7 @@ export default function AccountDetail() {
         .ad-meta { font-size: 13px; color: var(--parchment-dim); margin-top: 4px; }
         .ad-balance { text-align: right; }
         .ad-balance-label { font-size: 12px; color: var(--parchment-dim); }
-        .ad-balance-value { font-family: 'IBM Plex Mono', monospace; font-size: 24px; }
+        .ad-balance-value { font-family: IBM Plex Mono, monospace; font-size: 24px; }
 
         .panel {
           background: var(--panel);
@@ -259,7 +259,7 @@ export default function AccountDetail() {
           border-bottom: 1px solid var(--panel-line);
         }
         td { padding: 10px; border-bottom: 1px solid var(--panel-line); }
-        .amount-mono { font-family: 'IBM Plex Mono', monospace; }
+        .amount-mono { font-family: IBM Plex Mono, monospace; }
         .is-credit { color: var(--credit); }
         .is-debit { color: var(--debit); }
       `}</style>

@@ -177,7 +177,7 @@ export default function ReceiveMoney() {
         .details-row:last-child { border-bottom: none; }
         .details-label { font-size: 12px; color: var(--parchment-dim); }
         .details-value {
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 14px;
           display: flex;
           align-items: center;

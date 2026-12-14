@@ -285,7 +285,7 @@ export default function AuthFlow() {
           font-size: 22px;
           letter-spacing: 0.4em;
           text-align: center;
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
         }
         .otp__digits:focus { outline: none; border-color: var(--brass); }
         .otp__resend {

@@ -65,17 +65,17 @@ export default function LandingPage() {
         .page {
           background: var(--ink);
           color: var(--parchment);
-          font-family: 'Inter', -apple-system, sans-serif;
+          font-family: Inter, -apple-system, sans-serif;
           min-height: 100vh;
           overflow-x: hidden;
         }
 
         .display {
-          font-family: 'Fraunces', Georgia, serif;
+          font-family: Fraunces, Georgia, serif;
         }
 
         .mono {
-          font-family: 'IBM Plex Mono', 'Courier New', monospace;
+          font-family: IBM Plex Mono, 'Courier New', monospace;
         }
 
         /* Nav */
@@ -91,7 +91,7 @@ export default function LandingPage() {
           display: flex;
           align-items: center;
           gap: 10px;
-          font-family: 'Fraunces', Georgia, serif;
+          font-family: Fraunces, Georgia, serif;
           font-size: 18px;
           letter-spacing: 0.02em;
           color: var(--parchment);
@@ -245,7 +245,7 @@ export default function LandingPage() {
         }
 
         .passbook__number {
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 15px;
           color: var(--brass);
         }
@@ -289,7 +289,7 @@ export default function LandingPage() {
         }
 
         .passbook__row-amount {
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 14px;
         }
 
@@ -300,7 +300,7 @@ export default function LandingPage() {
           position: absolute;
           right: 0;
           top: -2px;
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 9px;
           letter-spacing: 0.12em;
           color: var(--credit);
@@ -356,7 +356,7 @@ export default function LandingPage() {
         }
 
         .feature__index {
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 12px;
           color: var(--brass);
           margin-bottom: 16px;

@@ -235,7 +235,7 @@ export default function Wallet() {
           position: relative;
         }
         .card__network {
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 13px;
           letter-spacing: 0.06em;
           color: var(--brass);
@@ -246,7 +246,7 @@ export default function Wallet() {
           margin-bottom: 6px;
         }
         .card__number-big {
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 22px;
           letter-spacing: 0.06em;
           margin-bottom: 22px;
@@ -259,7 +259,7 @@ export default function Wallet() {
           position: relative;
         }
         .card__balance-label { font-size: 11px; color: var(--parchment-dim); }
-        .card__balance { font-family: 'IBM Plex Mono', monospace; font-size: 16px; }
+        .card__balance { font-family: IBM Plex Mono, monospace; font-size: 16px; }
 
         .card-actions {
           display: grid;
@@ -308,7 +308,7 @@ export default function Wallet() {
           display: flex;
           align-items: center;
           justify-content: center;
-          font-family: 'IBM Plex Mono', monospace;
+          font-family: IBM Plex Mono, monospace;
           font-size: 11px;
           color: var(--brass);
           flex-shrink: 0;
@@ -317,7 +317,7 @@ export default function Wallet() {
         .market-name { font-size: 14px; }
         .market-symbol { font-size: 12px; color: var(--parchment-dim); }
         .market-right { text-align: right; }
-        .market-price { font-family: 'IBM Plex Mono', monospace; font-size: 14px; }
+        .market-price { font-family: IBM Plex Mono, monospace; font-size: 14px; }
         .market-change { font-size: 12px; }
         .is-up { color: var(--credit); }
         .is-down { color: var(--debit); }

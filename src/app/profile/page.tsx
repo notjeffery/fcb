@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -12,6 +12,9 @@ import { createClient } from "@/lib/supabase/client";
 // and password are editable directly by the signed-in user. Email changes
 // go through Supabase's normal confirmation-email flow — the new address
 // isn't active until the user clicks the link sent to it.
+// Profile picture: tap the avatar to pick a photo. It is cropped to a
+// square, shrunk to 400px and stored in the avatars bucket.
+// NOTE: never put quote characters inside the <style> block below.
 // ---------------------------------------------------------------------------
 
 function IconChevron() {
@@ -130,6 +133,10 @@ export default function Profile() {
   const [accountNumber, setAccountNumber] = useState("");
   const [routingNumber, setRoutingNumber] = useState("");
   const [accountType, setAccountType] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarError, setAvatarError] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const [editingField, setEditingField] = useState<"name" | "email" | "phone" | null>(null);
   const [draftValue, setDraftValue] = useState("");
@@ -159,7 +166,7 @@ export default function Profile() {
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("full_name, email, phone, member_since")
+      .select("full_name, email, phone, member_since, avatar_url")
       .eq("id", user.id)
       .single();
 
@@ -175,6 +182,7 @@ export default function Profile() {
     }
 
     setFullName(profile.full_name);
+    setAvatarUrl(profile.avatar_url ?? null);
     setEmail(profile.email);
     setPhone(profile.phone ?? "");
     setMemberSince(new Date(profile.member_since).getFullYear().toString());
@@ -188,6 +196,100 @@ export default function Profile() {
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Crops the picked image to a centred square, shrinks it to 400px and
+  // saves it as a small JPEG, so uploads are fast and storage stays tiny.
+  function resizeToSquare(file: File, size = 400): Promise<Blob> {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          URL.revokeObjectURL(url);
+          reject(new Error("Could not process image"));
+          return;
+        }
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        URL.revokeObjectURL(url);
+        canvas.toBlob(
+          (blob) => (blob ? resolve(blob) : reject(new Error("Could not process image"))),
+          "image/jpeg",
+          0.85
+        );
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("That file is not a valid image"));
+      };
+      img.src = url;
+    });
+  }
+
+  async function handleAvatarPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setAvatarError("Please choose an image file.");
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setAvatarError("That image is too large. Choose one under 15 MB.");
+      return;
+    }
+    setAvatarBusy(true);
+    setAvatarError("");
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) {
+        router.push("/");
+        return;
+      }
+      const blob = await resizeToSquare(file);
+      const path = `${user.id}/avatar.jpg`;
+      const { error: upErr } = await supabase.storage
+        .from("avatars")
+        .upload(path, blob, { upsert: true, contentType: "image/jpeg", cacheControl: "3600" });
+      if (upErr) throw upErr;
+      const { data: pub } = supabase.storage.from("avatars").getPublicUrl(path);
+      const url = `${pub.publicUrl}?v=${Date.now()}`;
+      const { error: dbErr } = await supabase.from("profiles").update({ avatar_url: url }).eq("id", user.id);
+      if (dbErr) throw dbErr;
+      setAvatarUrl(url);
+    } catch (err) {
+      setAvatarError(err instanceof Error ? err.message : "Upload failed. Please try again.");
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
+  async function handleAvatarRemove() {
+    setAvatarBusy(true);
+    setAvatarError("");
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+      await supabase.storage.from("avatars").remove([`${user.id}/avatar.jpg`]);
+      const { error: dbErr } = await supabase.from("profiles").update({ avatar_url: null }).eq("id", user.id);
+      if (dbErr) throw dbErr;
+      setAvatarUrl(null);
+    } catch (err) {
+      setAvatarError(err instanceof Error ? err.message : "Could not remove photo.");
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
 
   function startEdit(field: "name" | "email" | "phone", currentValue: string) {
     setEditingField(field);
@@ -276,12 +378,24 @@ export default function Profile() {
       <style>{`
         .profile { max-width: 420px; margin: 0 auto; min-height: 100vh; padding: 28px 20px 100px; }
         .p-header { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; }
+        .p-avatar-wrap { position: relative; flex-shrink: 0; }
         .p-avatar {
-          width: 56px; height: 56px; border-radius: 50%;
+          width: 64px; height: 64px; border-radius: 50%; padding: 0; overflow: hidden;
           background: var(--panel); border: 1px solid var(--panel-line);
           display: flex; align-items: center; justify-content: center;
-          font-family: 'Fraunces', Georgia, serif; font-size: 22px; color: var(--brass);
+          font-family: Fraunces, Georgia, serif; font-size: 24px; color: var(--brass);
+          cursor: pointer;
         }
+        .p-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .p-avatar-badge {
+          position: absolute; right: -2px; bottom: -2px; width: 22px; height: 22px; border-radius: 50%;
+          background: var(--brass); color: var(--ink); border: 2px solid var(--ink);
+          display: flex; align-items: center; justify-content: center; pointer-events: none;
+        }
+        .p-avatar.is-busy { opacity: 0.5; }
+        .p-photo-actions { font-size: 12px; margin-top: 4px; }
+        .p-photo-actions button { background: none; border: none; color: var(--brass); cursor: pointer; padding: 0; font-size: 12px; }
+        .p-photo-error { font-size: 12px; color: var(--debit); margin-top: 4px; }
         .p-name { font-size: 17px; font-weight: 600; }
         .p-since { font-size: 12px; color: var(--parchment-dim); }
 
@@ -292,7 +406,7 @@ export default function Profile() {
         .account-card__type { font-size: 12px; color: var(--parchment-dim); margin-bottom: 10px; text-transform: capitalize; }
         .account-card__line { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; }
         .account-card__label { font-size: 12px; color: var(--parchment-dim); }
-        .account-card__value { font-family: 'IBM Plex Mono', monospace; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+        .account-card__value { font-family: IBM Plex Mono, monospace; font-size: 14px; display: flex; align-items: center; gap: 8px; }
         .copy-btn { background: none; border: none; color: var(--brass); cursor: pointer; display: flex; align-items: center; }
         .copied-tag { font-size: 11px; color: var(--credit); }
 
@@ -332,12 +446,12 @@ export default function Profile() {
           position: relative; width: 44px; height: 26px; border-radius: 999px;
           background: var(--panel-line); border: none; cursor: pointer; transition: background 0.2s ease; flex-shrink: 0;
         }
-        .toggle[data-on="true"] { background: var(--brass); }
+        .toggle.is-on { background: var(--brass); }
         .toggle__knob {
           position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
           border-radius: 50%; background: var(--parchment); transition: transform 0.2s ease;
         }
-        .toggle[data-on="true"] .toggle__knob { transform: translateX(18px); }
+        .toggle.is-on .toggle__knob { transform: translateX(18px); }
 
         .password-form { padding: 14px 16px; }
         .password-form input {
@@ -359,10 +473,52 @@ export default function Profile() {
       `}</style>
 
       <div className="p-header">
-        <div className="p-avatar">{fullName.charAt(0)}</div>
+        <div className="p-avatar-wrap">
+          <button
+            type="button"
+            className={avatarBusy ? "p-avatar is-busy" : "p-avatar"}
+            onClick={() => fileRef.current?.click()}
+            disabled={avatarBusy}
+            aria-label="Change profile picture"
+          >
+            {avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={avatarUrl} alt="Your profile" />
+            ) : (
+              fullName.charAt(0)
+            )}
+          </button>
+          <span className="p-avatar-badge">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
+              <path d="M4 8h3l2-3h6l2 3h3v11H4V8z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+              <circle cx="12" cy="13" r="3.5" stroke="currentColor" strokeWidth="2" />
+            </svg>
+          </span>
+          <input ref={fileRef} type="file" accept="image/*" onChange={handleAvatarPick} style={{ display: "none" }} />
+        </div>
         <div>
           <div className="p-name">{fullName}</div>
           <div className="p-since">Member since {memberSince}</div>
+          <div className="p-photo-actions">
+            {avatarBusy ? (
+              "Saving photo…"
+            ) : (
+              <>
+                <button type="button" onClick={() => fileRef.current?.click()}>
+                  {avatarUrl ? "Change photo" : "Add photo"}
+                </button>
+                {avatarUrl && (
+                  <>
+                    {" · "}
+                    <button type="button" onClick={handleAvatarRemove}>
+                      Remove
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+          {avatarError && <div className="p-photo-error">{avatarError}</div>}
         </div>
       </div>
 
@@ -468,7 +624,7 @@ export default function Profile() {
           <div className="row__left">
             <div className="row__label">Biometric login</div>
           </div>
-          <button className="toggle" data-on={biometric} onClick={() => setBiometric((b) => !b)} aria-pressed={biometric}>
+          <button className={biometric ? "toggle is-on" : "toggle"} onClick={() => setBiometric((b) => !b)} aria-pressed={biometric}>
             <span className="toggle__knob" />
           </button>
         </div>
@@ -482,7 +638,7 @@ export default function Profile() {
         </div>
         <div className="row">
           <div className="row__left"><div className="row__label">Push notifications</div></div>
-          <button className="toggle" data-on={pushNotifs} onClick={() => setPushNotifs((p) => !p)} aria-pressed={pushNotifs}>
+          <button className={pushNotifs ? "toggle is-on" : "toggle"} onClick={() => setPushNotifs((p) => !p)} aria-pressed={pushNotifs}>
             <span className="toggle__knob" />
           </button>
         </div>

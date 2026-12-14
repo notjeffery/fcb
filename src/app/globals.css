@@ -4,10 +4,41 @@
 
 /* -------------------------------------------------------------------------
    First City Bank — design tokens
-   Single fixed theme (white/light). No dark mode toggle.
+   Follows the device (prefers-color-scheme). data-theme="light" or "dark" on
+   the html element is a manual override.
+   Every page should reference these variables instead of hardcoding colors.
 ------------------------------------------------------------------------- */
 
+/* Default (dark). */
 :root {
+  --ink: #0f1b2d;
+  --panel: #16263d;
+  --panel-line: #26374e;
+  --parchment: #f3eee2;
+  --parchment-dim: #a8ac9e;
+  --brass: #c9a468;
+  --credit: #6fa287;
+  --debit: #c97b63;
+  color-scheme: dark;
+}
+
+/* Follow the device setting unless Light or Dark was picked manually. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --ink: #f7f5ef;
+    --panel: #ffffff;
+    --panel-line: #e3ddc9;
+    --parchment: #16263d;
+    --parchment-dim: #6b7280;
+    --brass: #9c6f37;
+    --credit: #3f8f68;
+    --debit: #b5573f;
+    color-scheme: light;
+  }
+}
+
+/* Manual Light. */
+[data-theme="light"] {
   --ink: #f7f5ef;
   --panel: #ffffff;
   --panel-line: #e3ddc9;
@@ -16,6 +47,7 @@
   --brass: #9c6f37;
   --credit: #3f8f68;
   --debit: #b5573f;
+  color-scheme: light;
 }
 
 * {
@@ -27,6 +59,7 @@ body {
   background: var(--ink);
   color: var(--parchment);
   font-family: "Inter", -apple-system, sans-serif;
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
 .display {

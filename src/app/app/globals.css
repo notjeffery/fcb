@@ -1,0 +1,103 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* -------------------------------------------------------------------------
+   First City Bank — design tokens
+   Follows the device (prefers-color-scheme). data-theme="light"|"dark" on <html> is an explicit override.
+   Every page should reference these variables instead of hardcoding colors.
+------------------------------------------------------------------------- */
+
+:root {
+  --ink: #0f1b2d;
+  --panel: #16263d;
+  --panel-line: #26374e;
+  --parchment: #ece6d6;
+  --parchment-dim: #a8ac9e;
+  --brass: #b8925a;
+  --credit: #6fa287;
+  --debit: #c97b63;
+}
+
+/* Follow the device setting unless the user picked Light/Dark explicitly. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --ink: #f7f5ef;
+    --panel: #ffffff;
+    --panel-line: #e3ddc9;
+    --parchment: #16263d;
+    --parchment-dim: #6b7280;
+    --brass: #9c6f37;
+    --credit: #3f8f68;
+    --debit: #b5573f;
+  }
+}
+
+[data-theme="light"] {
+  --ink: #f7f5ef;
+  --panel: #ffffff;
+  --panel-line: #e3ddc9;
+  --parchment: #16263d;
+  --parchment-dim: #6b7280;
+  --brass: #9c6f37;
+  --credit: #3f8f68;
+  --debit: #b5573f;
+}
+
+:root { color-scheme: dark; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { color-scheme: light; } }
+[data-theme="light"] { color-scheme: light; }
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background: var(--ink);
+  color: var(--parchment);
+  font-family: "Inter", -apple-system, sans-serif;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.display {
+  font-family: "Fraunces", Georgia, serif;
+}
+
+.mono {
+  font-family: "IBM Plex Mono", "Courier New", monospace;
+}
+
+.btn-primary {
+  padding: 14px 24px;
+  background: var(--brass);
+  color: var(--ink);
+  border: none;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-primary:hover,
+.btn-primary:focus-visible {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(184, 146, 90, 0.25);
+}
+
+.btn-secondary {
+  padding: 14px 24px;
+  background: transparent;
+  color: var(--parchment);
+  border: 1px solid var(--panel-line);
+  border-radius: 8px;
+  font-size: 15px;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.btn-secondary:hover,
+.btn-secondary:focus-visible {
+  border-color: var(--parchment-dim);
+}
